@@ -1,0 +1,96 @@
+<?php
+/**
+ * @file
+ * Integration with the Termly web service.
+ */
+
+/**
+ * Impleemns hook_config_info().
+ */
+function termly_config_info() {
+  $prefixes['termly.settings'] = array(
+    'label' => t('Termly Settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_permission().
+ */
+function termly_permission() {
+  return array(
+    'configure termly' => array(
+      'title' => t('Configure Termly'),
+      'description' => t('Configure settings for termly.'),
+    ),
+  );
+}
+
+/**
+ * Implements hook_menu().
+ */
+function termly_menu() {
+  $items['admin/config/user-interface/termly'] = array(
+    'title' => t('Termly settings'),
+    'description' => t('Configure settings for termly.'),
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('termly_settings_form'),
+    'access arguments' => array('configure termly'),
+  );
+  return $items;
+}
+
+/**
+ * Page callback.
+ */
+function termly_settings_form() {
+  $form['#config'] = 'termly.settings';
+  $form['termly_api_key'] = array(
+    '#type' => 'textfield',
+    '#title' => t('Termly API Key'),
+    '#description' => t('This value will save into the State system and not config.'),
+    '#default_value' => $api_key = termly_get_api_key(),
+    '#required' => TRUE,
+  );
+
+  // Add an explicit submit hanlder before settings form.
+  $form['#submit'][] = 'termly_settings_form_submit';
+
+  return system_settings_form($form);
+}
+
+/**
+ * Submit handler.
+ */
+function termly_settings_form_submit(&$form, &$form_state) {
+  $termly_api_key = $form_state['values']['termly_api_key'];
+  state_set('termly_api_key', $termly_api_key);
+  // Prevent this value from saving in config.
+  unset($form_state['values']['termly_api_key']);
+}
+
+/**
+ * Prepare variables for page template.
+ * - Adds Termly JS based on API key.
+ */
+function termly_preprocess_page(&$variables) {
+  $api_key = termly_get_api_key();
+  if (isset($api_key)) {
+    $termly = 'https://app.termly.io/resource-blocker/';
+    $url = url($termly . $api_key, array('query' => array('autoBlock' => 'on')));
+    backdrop_add_js($url, array('type' => 'external', 'scope' => 'footer'));
+  }
+}
+
+/**
+ * Helper function, gets the API key.
+ */
+function termly_get_api_key() {
+  $api_key = state_get('termly_api_key');
+  if (!isset($api_key)) {
+    // Check config for a local config override.
+    $api_key = config_get('termly.settings', 'termly_api_key');
+  }
+  return $api_key;
+}

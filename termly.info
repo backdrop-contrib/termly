@@ -1,0 +1,8 @@
+type = module
+name = Termly
+description = Integrates with the Termly web service to provide a consent banner
+backdrop = 1.x
+
+configure = admin/config/user-interface/termly
+
+tags[] = privacy
